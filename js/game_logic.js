@@ -1,93 +1,100 @@
 // =================================================================
-// 0. CARD & DECK DATA STRUCTURES
+// 0. GAME STATE AND CARD DATA STRUCTURES
 // =================================================================
 
-const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-const SUITS = ['H', 'D', 'C', 'S']; // Hearts, Diamonds, Clubs, Spades
-
 class Card {
-    constructor(rank, suit) {
-        this.rank = rank;
-        this.suit = suit;
-        this.value = this.getCardValue(rank);
-        this.chip_value = this.getCardChipValue(rank);
+    constructor(name, type, sp_value, karma_impact = 0) {
+        this.name = name;
+        this.type = type; // 'Soul', 'Demon', or 'Angel'
+        this.sp_value = sp_value; // Base Soul Power value
+        this.karma_impact = karma_impact; // Change to Karma upon playing
         this.is_selected = false;
     }
-
-    getCardValue(rank) {
-        const valueMap = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14 };
-        return valueMap[rank];
-    }
-
-    getCardChipValue(rank) {
-        if (['J', 'Q', 'K', 'A'].includes(rank)) return 15;
-        if (rank === '10') return 10;
-        return 5;
-    }
-
     toString() {
-        return this.rank + this.suit;
+        return `${this.name} (${this.sp_value} S.P.)`;
     }
 }
 
-function createStandardDeck() {
+function createStartingDeck() {
     let deck = [];
-    for (const suit of SUITS) {
-        for (const rank of RANKS) {
-            deck.push(new Card(rank, suit));
-        }
+    // 15 Lesser Souls (+10 S.P.)
+    for (let i = 0; i < 15; i++) {
+        deck.push(new Card("Lesser Soul", 'Soul', 10, 0));
     }
+    // 5 Minor Souls (+20 S.P.)
+    for (let i = 0; i < 5; i++) {
+        deck.push(new Card("Minor Soul", 'Soul', 20, 0));
+    }
+    // Starting Demons
+    deck.push(new Card("Mammon", 'Demon', 0, -2)); 
+    deck.push(new Card("Asmodeus", 'Demon', 0, -2));
+    // Starting Angel
+    deck.push(new Card("Seraphic Shield", 'Angel', 0, 1));
     return deck;
 }
 
 // Global Game State
 const GameState = {
-    deck: createStandardDeck(),
+    deck: createStartingDeck(),
     hand: [],
     discard_pile: [],
-    active_aspects: [], // Array of active Aspect names (strings)
-    current_ap: 0,
-    ap_goal: 15000,
+    current_sp: 0,
+    sp_goal: 500, // Goal for the current Act
+    karma_score: 0, // Karma starts at neutral
     hands_left: 4,
     discards_left: 3,
-    currency: 50, // Added for Greed calculation
-    max_hand_size: 8, // Base hand size
+    currency: 100,
+    max_hand_size: 8, 
+    // This array tracks PERMANENT buffs/debuffs from deals (e.g., "Max Hand Size -1")
+    permanent_effects: [], 
 };
 
 
 // =================================================================
-// 1. ASPECT DEFINITIONS (Sins and Virtues)
+// 1. ASPECT/DEMON/ANGEL LOGIC (The Deal System)
 // =================================================================
-// These are the core powers that modify scoring
-const ASPECTS = {
-    'Gluttony': {
-        type: 'Sin',
-        name: 'Gluttony',
-        description: 'Multiplies score by 4x if hand has 5+ cards.',
-        getMultiplier: (hand, base_mult) => hand.length >= 5 ? base_mult * 4 : base_mult,
-        chip_modifier: null,
-        penalty: { stat: 'max_hand_size', value: -1 } 
-    },
+// These objects define the special effects when played.
 
-    'Greed': {
-        type: 'Sin',
-        name: 'Greed',
-        description: 'Adds flat A.P. based on currency held.',
+const ASPECT_LOGIC = {
+    'Mammon': {
+        type: 'Demon',
+        name: 'Mammon (Greed)',
+        // Multiplier: 2x per Soul card played.
+        getMultiplier: (hand, base_mult) => {
+            const soulCount = hand.filter(c => c.type === 'Soul').length;
+            return base_mult * (1 + (soulCount * 2)); 
+        },
+        // Penalty: Lose currency immediately.
+        penalty: () => {
+            GameState.currency -= 20;
+            console.log("Mammon's Price: Lost 20 currency.");
+            alert("Mammon demands payment: Lost 20 currency!");
+        }
+    },
+    'Asmodeus': {
+        type: 'Demon',
+        name: 'Asmodeus (Lust)',
+        getMultiplier: (hand, base_mult) => base_mult * 3, // Simple 3x multiplier
+        // Penalty: Must destroy a random card in the discard pile.
+        penalty: () => {
+            if (GameState.discard_pile.length > 0) {
+                const destroyed = GameState.discard_pile.pop(); // Remove from discard
+                console.log(`Asmodeus's Toll: Destroyed ${destroyed.name} from discard.`);
+                alert(`Asmodeus's Toll: Destroyed ${destroyed.name} from the discard pile.`);
+            }
+        }
+    },
+    'Seraphic Shield': {
+        type: 'Angel',
+        name: 'Seraphic Shield',
         getMultiplier: (hand, base_mult) => base_mult,
-        // Adds 10 chip value per $100 currency
-        chip_modifier: (hand, base_chips) => base_chips + (Math.floor(GameState.currency / 100) * 10), 
-        penalty: { stat: 'shop_cost_mult', value: 0.25 } // Placeholder for future shop logic
-    },
-
-    'Humility': {
-        type: 'Virtue',
-        name: 'Humility',
-        description: 'Removes all multipliers, adds +50 flat A.P. to every card.',
-        getMultiplier: (hand, base_mult) => 1.0, 
-        chip_modifier: (hand, base_chips) => base_chips + (hand.length * 50),
-        penalty: null
-    },
-    // More Aspects go here...
+        // Utility: Gain an extra hand for this round.
+        utility: (hand) => {
+            GameState.hands_left += 1;
+            console.log("Seraphic Shield grants an extra Hand.");
+            alert("Seraphic Shield: You gained +1 Hand Left this round.");
+        }
+    }
 };
 
 
@@ -101,10 +108,7 @@ function shuffle(array) {
     while (currentIndex !== 0) {
         randomIndex = Math.floor(Math.random() * currentIndex);
         currentIndex--;
-        [array[currentIndex], array[randomIndex]] = [
-            [array[randomIndex], array[currentIndex]][0],
-            [array[randomIndex], array[currentIndex]][1]
-        ];
+        [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
     }
     return array;
 }
@@ -114,7 +118,6 @@ function resetAndShuffleDeck() {
     GameState.deck = GameState.deck.concat(GameState.discard_pile);
     GameState.discard_pile = [];
     shuffle(GameState.deck);
-    console.log(`Deck reset and shuffled. Total cards: ${GameState.deck.length}`);
     updateDeckDisplay();
 }
 
@@ -132,6 +135,8 @@ function drawCards(numCards) {
         }
         
         const card = GameState.deck.pop();
+        // Reset selection state when drawing
+        card.is_selected = false; 
         GameState.hand.push(card);
         drawnCount++;
     }
@@ -140,124 +145,102 @@ function drawCards(numCards) {
 
 
 // =================================================================
-// 3. CORE GAME LOGIC (SCORING & PLAY)
+// 3. S.P. SCORING AND PLAY MECHANICS
 // =================================================================
 
-/**
- * Calculates the score of a played hand, applying Aspect modifications.
- * Placeholder function as full poker hand logic is complex.
- */
+/** Calculates the Soul Power (S.P.) score of a played hand. */
 function getHandScore(hand_cards) {
-    if (hand_cards.length === 0) return 0;
+    let final_sp = hand_cards.reduce((sum, card) => sum + card.sp_value, 0);
+    let final_multiplier = 1.0;
 
-    // --- A. Base Calculation ---
-    // 1. Calculate Base Chip Value (Sum of all cards)
-    let base_chips = hand_cards.reduce((sum, card) => sum + card.chip_value, 0);
-    
-    // 2. Base Multiplier (Simulate finding a good hand like a Flush)
-    let base_score_value = 50; // Flat base score for playing anything
-    let base_multiplier = 1.0; 
-
-    // **PLACEHOLDER FOR POKER HAND RECOGNITION:**
-    // In a real game, this is where you'd check for straights, flushes, etc., 
-    // and assign a higher base_score_value and base_multiplier.
-    if (hand_cards.length >= 5 && hand_cards.every(c => c.suit === hand_cards[0].suit)) {
-        base_score_value = 1000; // Simulating a Flush
-        base_multiplier = 4.0; 
-    }
-    
-    // --- B. Aspect Modification ---
-    let final_chips = base_chips;
-    let final_multiplier = base_multiplier;
-
-    for (const aspectName of GameState.active_aspects) {
-        const aspect = ASPECTS[aspectName];
-        
-        // Apply Chip Modifiers
-        if (aspect.chip_modifier) {
-             // Pass current chips and calculate new chips
-            final_chips = aspect.chip_modifier(hand_cards, final_chips);
-        }
-
-        // Apply Multiplier Modifiers
-        if (aspect.getMultiplier) {
-             // Pass current multiplier and calculate new multiplier
-            final_multiplier = aspect.getMultiplier(hand_cards, final_multiplier);
+    // Apply Demon/Angel Multipliers
+    for (const card of hand_cards) {
+        if (card.type === 'Demon') {
+            const demon = ASPECT_LOGIC[card.name];
+            if (demon && demon.getMultiplier) {
+                final_multiplier = demon.getMultiplier(hand_cards, final_multiplier);
+            }
         }
     }
     
-    // --- C. Final Score ---
-    // Score is calculated as (Base Score + Final Chips) * Final Multiplier
-    const final_ap_score = (base_score_value + final_chips) * final_multiplier;
-    return Math.round(final_ap_score);
+    // Final Score
+    const final_score = final_sp * final_multiplier;
+    return Math.round(final_score);
 }
 
-/**
- * Executes the play action: scores, discards cards, draws replacements, and updates state.
- */
+/** Executes the play action: scores, applies karma/penalties, and draws replacements. */
 function playHand() {
     const selectedCards = GameState.hand.filter(card => card.is_selected);
     
     if (selectedCards.length === 0) {
-        alert("Please select at least one card to play.");
+        alert("Please select cards to Play (make a Soul Contract).");
         return;
     }
     if (GameState.hands_left <= 0) {
-        alert("No hands left this round!");
+        alert("No hands left this Act!");
         return;
     }
 
     const score = getHandScore(selectedCards);
+    let totalKarmaImpact = 0;
+
+    // 1. Apply Karma Changes and Penalties/Utilities
+    for (const card of selectedCards) {
+        // Karma Change
+        totalKarmaImpact += card.karma_impact;
+        
+        // Execute Deal Logic
+        if (card.type === 'Demon' || card.type === 'Angel') {
+            const aspect = ASPECT_LOGIC[card.name];
+            if (aspect && aspect.penalty) { aspect.penalty(); }
+            if (aspect && aspect.utility) { aspect.utility(selectedCards); }
+        }
+    }
     
-    // 1. Update Game State
-    GameState.current_ap += score;
+    // 2. Update Game State
+    GameState.current_sp += score;
+    GameState.karma_score += totalKarmaImpact;
     GameState.hands_left -= 1;
     
-    // 2. Move played cards to discard pile
+    // 3. Move played cards to discard pile and draw
     GameState.hand = GameState.hand.filter(card => !card.is_selected);
     GameState.discard_pile = GameState.discard_pile.concat(selectedCards);
-    
-    // 3. Draw replacements to refill hand up to max size
-    const cardsToDraw = GameState.max_hand_size - GameState.hand.length;
-    drawCards(cardsToDraw); 
+    drawCards(GameState.max_hand_size - GameState.hand.length); 
 
     // 4. Update UI
     updateStatusDisplay();
+    console.log(`Karma Score: ${GameState.karma_score}`);
     
-    console.log(`Played Hand: ${selectedCards.map(c => c.toString()).join(', ')}`);
-    alert(`Hand played! Scored: ${score.toLocaleString()} A.P.`);
-
-    // Check for round win/loss logic here
+    // Check Win Condition
+    if (GameState.current_sp >= GameState.sp_goal) {
+        alert("CONTRACT FULFILLED! The Entity is satisfied... for now. Next Act starts.");
+    }
 }
 
-
-// Function to simulate discarding unselected cards
+/** Executes the discard action. */
 function discardCards() {
     if (GameState.discards_left <= 0) {
-        alert("No discards left this round!");
+        alert("No discards left this Act!");
         return;
     }
     
     const cardsToDiscard = GameState.hand.filter(card => card.is_selected);
     if (cardsToDiscard.length === 0) {
-        alert("Select cards in your hand to discard them.");
+        alert("Select cards to discard them.");
         return;
     }
 
     // 1. Update State
     GameState.discards_left -= 1;
     
-    // 2. Move discarded cards to discard pile
+    // 2. Move discarded cards to discard pile and draw
     GameState.hand = GameState.hand.filter(card => !card.is_selected);
     GameState.discard_pile = GameState.discard_pile.concat(cardsToDiscard);
+    drawCards(cardsToDiscard.length);
 
-    // 3. Draw replacements
-    const cardsToDraw = cardsToDiscard.length;
-    drawCards(cardsToDraw);
-
-    // 4. Update UI
+    // 3. Update UI
     updateStatusDisplay();
-    alert(`Discarded ${cardsToDraw} cards.`);
+    alert(`Discarded ${cardsToDiscard.length} cards.`);
 }
 
 
@@ -266,21 +249,42 @@ function discardCards() {
 // =================================================================
 
 const HAND_AREA = document.getElementById('hand-area');
-const DECK_COUNT_DISPLAY = document.querySelector('#deck-area div:nth-child(2)');
-const DISCARD_COUNT_DISPLAY = document.querySelector('#deck-area div:nth-child(3)');
+const CURRENT_SP_DISPLAY = document.getElementById('current-sp');
+const SP_GOAL_DISPLAY = document.getElementById('sp-goal');
+const KARMA_DISPLAY = document.getElementById('karma-score');
+const DECK_COUNT_DISPLAY = document.getElementById('deck-count');
+const DISCARD_COUNT_DISPLAY = document.getElementById('discard-count');
+const ASPECT_LIST = document.getElementById('active-aspects-list');
+
 
 function updateStatusDisplay() {
-    document.getElementById('current-ap').innerText = GameState.current_ap.toLocaleString();
+    CURRENT_SP_DISPLAY.innerText = GameState.current_sp.toLocaleString();
+    SP_GOAL_DISPLAY.innerText = GameState.sp_goal.toLocaleString();
     document.getElementById('hands-left').innerText = GameState.hands_left;
     document.getElementById('discards-left').innerText = GameState.discards_left;
+    KARMA_DISPLAY.innerText = GameState.karma_score;
+
+    // Thematic Karma color change
+    if (GameState.karma_score > 0) {
+        KARMA_DISPLAY.style.color = 'var(--color-virtue)';
+    } else if (GameState.karma_score < 0) {
+        KARMA_DISPLAY.style.color = 'var(--color-sin)';
+    } else {
+        KARMA_DISPLAY.style.color = 'var(--color-accent)';
+    }
+    
     updateDeckDisplay();
 }
 
 /** Creates the HTML element for a single card. */
 function createCardElement(card, index) {
     const element = document.createElement('div');
-    element.className = 'card';
-    element.innerHTML = `<span class="card-text">${card.rank} ${card.suit}</span>`; // Display rank and suit
+    element.className = `card ${card.type}`;
+    element.innerHTML = `
+        <strong>${card.name}</strong>
+        <p>+${card.sp_value} S.P.</p>
+        <small>Karma: ${card.karma_impact >= 0 ? '+' : ''}${card.karma_impact}</small>
+    `;
     element.dataset.index = index;
     
     element.onclick = () => {
@@ -288,12 +292,6 @@ function createCardElement(card, index) {
         element.classList.toggle('selected', card.is_selected);
     };
     
-    // Simple color coding for suits
-    if (card.suit === 'H' || card.suit === 'D') {
-        element.style.color = 'red';
-    }
-
-    // If the card was previously selected (and wasn't discarded/played), keep the style
     if (card.is_selected) {
         element.classList.add('selected');
     }
@@ -301,9 +299,9 @@ function createCardElement(card, index) {
     return element;
 }
 
-/** Clears and re-renders the player's hand based on GameState.hand. */
+/** Clears and re-renders the player's hand. */
 function renderHand() {
-    HAND_AREA.innerHTML = '<h3>Your Hand</h3>';
+    HAND_AREA.innerHTML = '';
     GameState.hand.forEach((card, index) => {
         HAND_AREA.appendChild(createCardElement(card, index));
     });
@@ -311,37 +309,28 @@ function renderHand() {
 
 /** Updates the Deck and Discard counters. */
 function updateDeckDisplay() {
-    DECK_COUNT_DISPLAY.innerText = `Deck Count: ${GameState.deck.length}`;
-    DISCARD_COUNT_DISPLAY.innerText = `Discard Pile: ${GameState.discard_pile.length}`;
+    DECK_COUNT_DISPLAY.innerText = GameState.deck.length;
+    DISCARD_COUNT_DISPLAY.innerText = GameState.discard_pile.length;
 }
 
 function initializeGame() {
-    console.log("Initializing The Ledger...");
+    console.log("Initializing The Ledger of Souls...");
     
-    // **Initial Setup**
-    // 1. Apply permanent penalties from starting Aspects (e.g., if Gluttony starts active)
-    GameState.max_hand_size += ASPECTS['Gluttony'].penalty.value; // Reduces hand size by 1
-    
-    // 2. Initial Shuffle & Draw
-    resetAndShuffleDeck(); // Initial shuffle
+    // Initial Setup
+    resetAndShuffleDeck();
     drawCards(GameState.max_hand_size); 
-    
-    // 3. Initial UI Update
-    document.getElementById('ap-goal').innerText = GameState.ap_goal.toLocaleString();
+
+    // Initial UI Update
     updateStatusDisplay();
     
-    // 4. Update Aspect Display (Placeholder)
-    document.getElementById('active-aspects-list').innerHTML = GameState.active_aspects
-        .map(name => `<div class="card ${ASPECTS[name].type.toLowerCase()}-aspect" style="width: 100%; height: 50px; margin-bottom: 5px;">${name} Aspect</div>`)
-        .join('');
-
-    console.log(`Starting Max Hand Size: ${GameState.max_hand_size}`);
+    // Placeholder for Permanent Effects (e.g., Passive Jokers)
+    ASPECT_LIST.innerHTML = `<div style="color:#aaa;">No permanent effects active.</div>`;
 }
 
 // Attach functions to the global scope so the HTML can access them
 window.playHand = playHand;
 window.discardCards = discardCards;
-
+window.onload = initializeGame;
 
 // Run the initialization when the window loads
 window.onload = initializeGame;
