@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Ledger - A Deck-Building Roguelike</title>
+    
+    <style>
+        :root {
+            --color-dark-bg: #1e1e1e;
+            --color-card-bg: #444444;
+            --color-sin: #8b0000;
+            --color-virtue: #006400;
+            --color-text: #ffffff;
+            --color-accent: #ffd700;
+            --font-stack: 'Courier New', Courier, monospace;
+        }
+
+        body {
+            background-color: var(--color-dark-bg);
+            color: var(--color-text);
+            font-family: var(--font-stack);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: var(--color-accent);
+            text-shadow: 0 0 5px var(--color-sin);
+            margin-bottom: 30px;
+        }
+
+        #game-board {
+            display: grid;
+            grid-template-rows: auto 250px 180px; /* Status, Play Area, Hand */
+            grid-template-columns: 200px 1fr 200px; /* Deck/Discards, Center, Aspect Area */
+            gap: 20px;
+            width: 95%;
+            max-width: 1200px;
+            border: 3px solid var(--color-sin);
+            padding: 20px;
+            background-color: #0d0d0d;
+        }
+
+        .board-area {
+            border: 1px dashed var(--color-card-bg);
+            padding: 10px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+        }
+
+        #status-area {
+            grid-column: 1 / 4;
+            display: flex;
+            justify-content: space-around;
+            font-size: 1.2em;
+        }
+        
+        #deck-area { grid-area: 2 / 1 / 3 / 2; text-align: center; }
+        #play-area { grid-area: 2 / 2 / 3 / 3; display: flex; justify-content: center; align-items: center; }
+        #aspect-area { grid-area: 2 / 3 / 3 / 4; }
+        #hand-area { grid-area: 3 / 1 / 4 / 4; display: flex; justify-content: center; align-items: flex-start; overflow-x: auto; }
+
+        /* Card Styling Placeholder */
+        .card {
+            width: 120px;
+            height: 160px;
+            margin: 0 5px;
+            background-color: var(--color-card-bg);
+            border: 2px solid var(--color-text);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .card:hover { transform: translateY(-5px); border-color: var(--color-accent); }
+        .card-header, .card-footer { padding: 5px; font-weight: bold; }
+        
+        .sin-aspect { border-color: var(--color-sin); background-color: #381010; }
+        .virtue-aspect { border-color: var(--color-virtue); background-color: #103810; }
+
+        .button-control {
+            padding: 10px 20px;
+            margin-top: 15px;
+            background-color: var(--color-sin);
+            color: var(--color-text);
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+        }
+        .button-control:hover { background-color: #a01010; }
+    </style>
+</head>
+<body>
+
+    <h1>The Ledger: A Penance Ritual</h1>
+
+    <div id="game-board">
+        
+        <div id="status-area" class="board-area">
+            <div>Absolution Points (A.P.) Goal: <span id="ap-goal">15,000</span></div>
+            <div>Current A.P.: <span id="current-ap">0</span></div>
+            <div>Hands Left: <span id="hands-left">4</span></div>
+            <div>Discards Remaining: <span id="discards-left">3</span></div>
+        </div>
+
+        <div id="deck-area" class="board-area">
+            <h3>Deck / Discard</h3>
+            <div style="font-size: 0.9em;">Deck Count: 52</div>
+            <div style="font-size: 0.9em;">Discard Pile: 0</div>
+            <button class="button-control" onclick="discardCards()">Discard Selected</button>
+        </div>
+
+        <div id="play-area" class="board-area">
+            <h3>Played Hand: (No Hand Played)</h3>
+            </div>
+
+        <div id="aspect-area" class="board-area">
+            <h3>Active Aspects</h3>
+            <div id="active-aspects-list">
+                <div class="card sin-aspect" style="width: 100%; height: 50px; margin-bottom: 5px;">Gluttony Aspect</div>
+                <div class="card virtue-aspect" style="width: 100%; height: 50px;">Patience Virtue</div>
+                </div>
+        </div>
+        
+        <div id="hand-area" class="board-area">
+            <h3>Your Hand</h3>
+            <div class="card">A♦</div>
+            <div class="card">K♦</div>
+            <div class="card">Q♦</div>
+            <div class="card">J♦</div>
+            <div class="card">10♦</div>
+        </div>
+
+    </div>
+
+    <button class="button-control" style="background-color: var(--color-virtue);" onclick="playHand()">Play Hand (5 Cards)</button>
+
+    <script src="js/game_logic.js"></script>
+
+    <script>
+        // Simple placeholders for buttons (replace with your actual game logic)
+        function discardCards() {
+            alert('Discarding cards and drawing replacements...');
+        }
+        function playHand() {
+            alert('Playing selected cards. Calculating Absolution Points...');
+        }
+    </script>
+
+</body>
+</html>
