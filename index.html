@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Ledger - A Deck-Building Roguelike</title>
+    <title>The Ledger of Souls - Soul-Trading Roguelike</title>
     
     <style>
         :root {
@@ -65,7 +65,7 @@
         #aspect-area { grid-area: 2 / 3 / 3 / 4; }
         #hand-area { grid-area: 3 / 1 / 4 / 4; display: flex; justify-content: center; align-items: flex-start; overflow-x: auto; }
 
-        /* Card Styling Placeholder */
+        /* Card Styling */
         .card {
             width: 120px;
             height: 160px;
@@ -75,16 +75,28 @@
             border-radius: 8px;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            justify-content: center;
             align-items: center;
             cursor: pointer;
             transition: transform 0.1s;
+            text-align: center;
+            font-size: 0.9em;
+            line-height: 1.1;
         }
-        .card:hover { transform: translateY(-5px); border-color: var(--color-accent); }
-        .card-header, .card-footer { padding: 5px; font-weight: bold; }
-        
-        .sin-aspect { border-color: var(--color-sin); background-color: #381010; }
-        .virtue-aspect { border-color: var(--color-virtue); background-color: #103810; }
+        .card:hover { 
+            transform: translateY(-5px); 
+            border-color: #ffffff; 
+        }
+
+        .card.Soul { border-color: #1e90ff; }
+        .card.Demon { border-color: var(--color-sin); background-color: #381010; }
+        .card.Angel { border-color: var(--color-virtue); background-color: #103810; }
+
+        .card.selected {
+            border-color: var(--color-accent) !important; 
+            box-shadow: 0 0 10px var(--color-accent);
+            transform: scale(1.05) translateY(-10px); 
+        }
 
         .button-control {
             padding: 10px 20px;
@@ -95,66 +107,54 @@
             border-radius: 5px;
             cursor: pointer;
             font-size: 1em;
+            transition: background-color 0.2s;
         }
         .button-control:hover { background-color: #a01010; }
+        
+        .play-button { background-color: #32a852; }
+        .play-button:hover { background-color: #4CAF50; }
     </style>
 </head>
 <body>
 
-    <h1>The Ledger: A Penance Ritual</h1>
+    <h1>The Ledger of Souls: A Soul Contract</h1>
 
     <div id="game-board">
         
         <div id="status-area" class="board-area">
-            <div>Absolution Points (A.P.) Goal: <span id="ap-goal">15,000</span></div>
-            <div>Current A.P.: <span id="current-ap">0</span></div>
+            <div>S.P. Goal: <span id="sp-goal">500</span></div>
+            <div>Current S.P.: <span id="current-sp">0</span></div>
+            <div>**Karma Score:** <span id="karma-score">0</span></div>
             <div>Hands Left: <span id="hands-left">4</span></div>
-            <div>Discards Remaining: <span id="discards-left">3</span></div>
+            <div>Discards Left: <span id="discards-left">3</span></div>
         </div>
 
         <div id="deck-area" class="board-area">
             <h3>Deck / Discard</h3>
-            <div style="font-size: 0.9em;">Deck Count: 52</div>
-            <div style="font-size: 0.9em;">Discard Pile: 0</div>
+            <div style="font-size: 0.9em;">Deck Count: <span id="deck-count">0</span></div>
+            <div style="font-size: 0.9em;">Discard Pile: <span id="discard-count">0</span></div>
             <button class="button-control" onclick="discardCards()">Discard Selected</button>
         </div>
 
         <div id="play-area" class="board-area">
-            <h3>Played Hand: (No Hand Played)</h3>
+            <h3>Played Hand</h3>
             </div>
 
         <div id="aspect-area" class="board-area">
-            <h3>Active Aspects</h3>
+            <h3>Permanent Effects</h3>
             <div id="active-aspects-list">
-                <div class="card sin-aspect" style="width: 100%; height: 50px; margin-bottom: 5px;">Gluttony Aspect</div>
-                <div class="card virtue-aspect" style="width: 100%; height: 50px;">Patience Virtue</div>
                 </div>
         </div>
         
         <div id="hand-area" class="board-area">
             <h3>Your Hand</h3>
-            <div class="card">A♦</div>
-            <div class="card">K♦</div>
-            <div class="card">Q♦</div>
-            <div class="card">J♦</div>
-            <div class="card">10♦</div>
-        </div>
+            </div>
 
     </div>
 
-    <button class="button-control" style="background-color: var(--color-virtue);" onclick="playHand()">Play Hand (5 Cards)</button>
+    <button class="button-control play-button" onclick="playHand()">Play Selected Cards (Fulfill Contract)</button>
 
     <script src="js/game_logic.js"></script>
-
-    <script>
-        // Simple placeholders for buttons (replace with your actual game logic)
-        function discardCards() {
-            alert('Discarding cards and drawing replacements...');
-        }
-        function playHand() {
-            alert('Playing selected cards. Calculating Absolution Points...');
-        }
-    </script>
 
 </body>
 </html>
